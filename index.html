@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Snake Game</title>
+    <style>
+        .game-over-btns {
+            position: relative; /* Tambahkan ini */
+            z-index: 1001; /* Tambahkan z-index lebih tinggi */
+        }
+
+        .restart-btn, .menu-btn {
+            /* Tambahkan properti ini */
+            position: relative;
+            padding: 15px 30px; /* Perbesar ukuran tombol */
+            margin: 10px;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+            font-family: 'Arial Rounded MT Bold', sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            max-width: 90vw;
+            max-height: 90vh;
+        }
+
+        canvas {
+            border: 3px solid #4CAF50;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(76,175,80,0.3);
+            background: rgba(0, 0, 0, 0.7);
+        }
+
+        /* Styling Modal */
+        .modal {
+            z-index: 1000;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 0 40px rgba(76,175,80,0.4);
+            width: 400px;
+            max-width: 90%;
+            display: none;
+        }
+
+        .modal.active {
+            display: block;
+        }
+
+        .tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.tab-btn {
+    flex: 1;
+    padding: 12px;
+    background: #333;
+    border: none;
+    border-radius: 10px;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.tab-btn.active {
+    background: #4CAF50;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+        .mode-select {
+            display: grid;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .mode-btn {
+            padding: 15px;
+            background: #333;
+            border: none;
+            border-radius: 12px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .mode-btn:hover {
+            transform: scale(1.05);
+            background: #4CAF50;
+        }
+
+        .start-btn {
+            width: 100%;
+            padding: 15px;
+            background: #4CAF50;
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .start-btn:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+
+        .skin-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .skin-option {
+            padding: 15px;
+            border: 2px solid #333;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .skin-option.selected {
+            border-color: #4CAF50;
+        }
+
+        .game-over-content {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .final-score {
+            font-size: 24px;
+            margin: 20px 0;
+            color: #4CAF50;
+        }
+
+        .game-over-btns {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        .restart-btn, .menu-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .restart-btn {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .menu-btn {
+            background: #333;
+            color: white;
+        }
+
+        .restart-btn:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+
+        .menu-btn:hover {
+            background: #444;
+            transform: scale(1.05);
+        }
+        .game-container {
+            position: relative;
+            z-index: 1; /* Pastikan canvas di atas modal ketika game berjalan */
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div class="modal" id="mainModal">
+        <!-- Konten menu utama akan diisi oleh JavaScript -->
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const setCanvasSize = () => {
+            const size = Math.min(window.innerWidth * 0.8, window.innerHeight * 0.8, 600);
+            canvas.width = size;
+            canvas.height = size;
+        };
+        setCanvasSize();
+        window.addEventListener('resize', setCanvasSize);
+    
+        const gridSize = 20;
+        let tileCount = canvas.width / gridSize;
+    
+        let snake = [];
+        let direction = { x: 0, y: 0 };
+        let food = [];
+        let score = 0;
+        let gameSpeed = 130;
+        let gameLoopId = null;
+        let currentSkin = 'default';
+        let isMoving = false;
+        let gameStarted = false;
+    
+        function drawHead(x, y) {
+            const colors = {
+                default: ['#ff4444', '#ffffff'],
+                ice: ['#00bcd4', '#b2ebf2'],
+                fire: ['#ff5722', '#ffecb3'],
+                gold: ['#ffd700', '#ffcc00']
+            };
+    
+            ctx.fillStyle = colors[currentSkin][0];
+            ctx.beginPath();
+            ctx.roundRect(x * gridSize, y * gridSize, gridSize, gridSize, 5);
+            ctx.fill();
+    
+            ctx.fillStyle = colors[currentSkin][1];
+            ctx.beginPath();
+            ctx.arc(x * gridSize + 14, y * gridSize + 6, 3, 0, Math.PI * 2);
+            ctx.arc(x * gridSize + 6, y * gridSize + 6, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    
+        function resetGame() {
+    snake = [{ x: 10, y: 10 }];
+    direction = { x: 1, y: 0 };
+    // score = 0;  // Hapus line ini
+    isMoving = false;
+    gameStarted = true;
+    generateFood();
+    draw();
+}
+
+        function generateFood() {
+            food = [];
+            for (let i = 0; i < 3; i++) {
+                food.push({
+                    x: Math.floor(Math.random() * tileCount),
+                    y: Math.floor(Math.random() * tileCount),
+                    color: `hsl(${Math.random() * 360}, 70%, 60%)`
+                });
+            }
+        }
+    
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+            snake.forEach((seg, index) => {
+                if (index === 0) {
+                    drawHead(seg.x, seg.y);
+                } else {
+                    ctx.fillStyle = `hsl(${index * 10}, 70%, 50%)`;
+                    ctx.beginPath();
+                    ctx.roundRect(seg.x * gridSize, seg.y * gridSize, gridSize - 1, gridSize - 1, 3);
+                    ctx.fill();
+                }
+            });
+    
+            food.forEach(f => {
+                ctx.fillStyle = f.color;
+                ctx.beginPath();
+                ctx.arc(f.x * gridSize + gridSize / 2, f.y * gridSize + gridSize / 2, 8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+    
+            ctx.fillStyle = '#4CAF50';
+            ctx.font = '24px "Arial Rounded MT Bold"';
+            ctx.fillText(`Skor: ${score}`, 20, 40);
+        }
+    
+        function update() {
+            if (!isMoving) return;
+    
+            const head = {
+                x: snake[0].x + direction.x,
+                y: snake[0].y + direction.y
+            };
+    
+            if (head.x < 0 || head.x >= tileCount ||
+                head.y < 0 || head.y >= tileCount ||
+                snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+                gameOver();
+                return;
+            }
+    
+            snake.unshift(head);
+    
+            const eatenFood = food.findIndex(f => f.x === head.x && f.y === head.y);
+            if (eatenFood > -1) {
+                score += 10;
+                food.splice(eatenFood, 1);
+                if (food.length === 0) generateFood();
+            } else {
+                snake.pop();
+            }
+        }
+    
+        function gameOver() {
+    cancelAnimationFrame(gameLoopId);
+    const finalScore = score; // Simpan skor sebelum direset
+    showGameOverMenu(finalScore); // Kirim skor ke menu game over
+    resetGame(); // Pindahkan reset setelah menyimpan skor
+}
+
+        function showGameOverMenu(finalScore) {
+    const modal = document.getElementById('mainModal');
+    modal.innerHTML = `
+        <div class="game-over-content">
+            <h2>Game Over!</h2>
+            <p class="final-score">Skor Akhir: ${finalScore}</p> <!-- Gunakan parameter finalScore -->
+            <div class="game-over-btns">
+                <button class="restart-btn">Main Lagi</button>
+                <button class="menu-btn">Kembali ke Menu</button>
+            </div>
+        </div>
+
+    `;
+    modal.classList.add('active');
+
+    modal.querySelector('.restart-btn').addEventListener('click', () => {
+        modal.classList.remove('active');
+        resetGame();
+        startGameLoop();
+    });
+
+    modal.querySelector('.menu-btn').addEventListener('click', () => {
+        gameStarted = false;
+        showMainMenu(); // Pastikan showMainMenu() dipanggil di sini
+    });
+}
+
+    
+        function showMainMenu() {
+    const modal = document.getElementById('mainModal');
+    modal.innerHTML = `
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="mode">Mode</button>
+            <button class="tab-btn" data-tab="skin">Skin</button>
+            <button class="tab-btn" data-tab="about">Tentang</button>
+        </div>
+
+        <div class="tab-content active" data-tab="mode">
+            <div class="mode-select">
+                <button class="mode-btn" data-speed="500">Mudah 🐢</button>
+                <button class="mode-btn" data-speed="400">Normal 🚶</button>
+                <button class="mode-btn" data-speed="300">Susah 🚀</button>
+            </div>
+            <button class="start-btn" id="startButton">MULAI PERMAINAN</button>
+        </div>
+
+        <div class="tab-content" data-tab="skin">
+            <h3>Pilih Skin</h3>
+            <div class="skin-selector">
+                <div class="skin-option selected" data-skin="default">
+                    <div style="width:100%;height:50px;background:linear-gradient(45deg,#ff4444,#ff8888)"></div>
+                    <p>Default</p>
+                </div>
+                <div class="skin-option" data-skin="ice">
+                    <div style="width:100%;height:50px;background:linear-gradient(45deg,#00bcd4,#b2ebf2)"></div>
+                    <p>Ice</p>
+                </div>
+                <div class="skin-option" data-skin="fire">
+                    <div style="width:100%;height:50px;background:linear-gradient(45deg,#ff5722,#ffecb3)"></div>
+                    <p>Fire</p>
+                </div>
+                <div class="skin-option" data-skin="gold">
+                    <div style="width:100%;height:50px;background:linear-gradient(45deg,#ffd700,#ffcc00)"></div>
+                    <p>Gold</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" data-tab="about">
+            <h3>Cara Bermain</h3>
+            <p>Berikut adalah panduan cara bermain game Snake ini:</p>
+            <ul>
+                <li><strong>Gerakkan Snake</strong>: Gunakan tombol panah (⬆️⬇️⬅️➡️) pada keyboard untuk menggerakkan snake.</li>
+                <li><strong>Makan Makanan</strong>: Arahkan snake ke makanan berwarna-warni untuk menambah skor.</li>
+                <li><strong>Hindari Tabrakan</strong>: Jangan biarkan snake menabrak dinding atau tubuhnya sendiri, atau game akan berakhir.</li>
+                <li><strong>Tingkatkan Skor</strong>: Setiap makanan yang dimakan akan menambah skor Anda.</li>
+                <li><strong>Pilih Mode</strong>: Pilih mode kesulitan (Mudah, Normal, Susah) sebelum memulai permainan.</li>
+                <li><strong>Pilih Skin</strong>: Ubah tampilan snake dengan memilih skin yang tersedia.</li>
+            </ul>
+        </div>
+    `;
+    modal.classList.add('active');
+
+    initializeMenuEvents();
+}
+    
+function initializeMenuEvents() {
+    // Event listener untuk tombol tab
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            // Hapus kelas active dari semua tab dan konten
+            document.querySelectorAll('.tab-btn, .tab-content').forEach(el => {
+                el.classList.remove('active');
+            });
+            // Tambahkan kelas active ke tab yang diklik
+            btn.classList.add('active');
+            // Tampilkan konten yang sesuai dengan tab yang diklik
+            document.querySelector(`[data-tab="${btn.dataset.tab}"]`).classList.add('active');
+        });
+    });
+
+    // Event listener untuk tombol mode
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.mode-btn').forEach(b => 
+                b.style.background = '#333');
+            btn.style.background = '#4CAF50';
+            gameSpeed = parseInt(btn.dataset.speed);
+        });
+    });
+
+    // Event listener untuk skin
+    document.querySelectorAll('.skin-option').forEach(option => {
+        option.addEventListener('click', () => {
+            document.querySelectorAll('.skin-option').forEach(o => 
+                o.classList.remove('selected'));
+            option.classList.add('selected');
+            currentSkin = option.dataset.skin; // Update skin yang dipilih
+        });
+    });
+
+    // Event listener untuk tombol start
+    document.getElementById('startButton').addEventListener('click', () => {
+        document.getElementById('mainModal').classList.remove('active');
+        resetGame();
+        gameStarted = true;
+        startGameLoop();
+    });
+
+    // Event listener untuk tombol kembali
+    document.querySelectorAll('.back-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            // Kembali ke tab Mode
+            document.querySelector('.tab-btn[data-tab="mode"]').click();
+        });
+    });
+}
+window.onload = function() {
+    startGame();
+};
+function startGame() {
+    resetGame();
+    startGameLoop();
+}
+
+    
+        function startGameLoop() {
+            function loop() {
+                update();
+                draw();
+                setTimeout(() => {
+                    gameLoopId = requestAnimationFrame(loop);
+                }, gameSpeed);
+            }
+            gameLoopId = requestAnimationFrame(loop);
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    tabButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            // Hapus kelas 'active' dari semua tab
+            tabButtons.forEach(btn => btn.classList.remove('active'));
+            tabContents.forEach(content => content.classList.remove('active'));
+
+            // Tambahkan kelas 'active' pada tab yang diklik
+            button.classList.add('active');
+            document.querySelector(`.tab-content[data-tab="${button.dataset.tab}"]`).classList.add('active');
+        });
+    });
+});
+
+    
+        document.addEventListener('keydown', (event) => {
+    if (!gameStarted) return;
+
+    switch (event.key) {
+        case 'ArrowUp':
+            if (direction.y === 0) {
+                direction = { x: 0, y: -1 };
+                isMoving = true;
+            }
+            break;
+        case 'ArrowDown':
+            if (direction.y === 0) {
+                direction = { x: 0, y: 1 };
+                isMoving = true;
+            }
+            break;
+        case 'ArrowLeft':
+            if (direction.x === 0) {
+                direction = { x: -1, y: 0 };
+                isMoving = true;
+            }
+            break;
+        case 'ArrowRight':
+            if (direction.x === 0) {
+                direction = { x: 1, y: 0 };
+                isMoving = true;
+            }
+            break;
+    }
+});
+
+    
+        // Inisialisasi awal
+        resetGame();
+        showMainMenu();
+    </script>
+</body>
+</html>
